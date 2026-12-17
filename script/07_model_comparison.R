@@ -70,44 +70,56 @@ nn_roc <- roc(
   direction = "<"
 )
 
-# shows  all ROC curves on a graph
+# SAVE ROC CURVE
+
+
+png(
+  "results/roc_curves.png",
+  width = 1200,
+  height = 900,
+  res = 150
+)
 
 plot(
   logistic_roc,
-  main = "ROC Curve Comparison",
-  lty = 1
+  col = "blue",
+  lwd = 2,
+  main = "ROC Curves: Model Comparison"
 )
 
 plot(
   lda_roc,
   add = TRUE,
-  lty = 2
+  lty = 2,
+  col = "red",
+  lwd = 2
 )
 
 plot(
   rf_roc,
   add = TRUE,
-  lty = 3
+  lty = 3,
+  col = "darkgreen",
+  lwd = 2
 )
 
 plot(
   nn_roc,
   add = TRUE,
-  lty = 4
+  lty = 4,
+  col = "purple",
+  lwd = 2
 )
 
 legend(
   "bottomright",
-  legend = c(
-    "Logistic Regression",
-    "LDA",
-    "Random Forest",
-    "Neural Network"
-  ),
+  legend = c("Logistic Regression", "LDA", "Random Forest", "Neural Network"),
+  col = c("blue", "red", "darkgreen", "purple"),
   lty = 1:4,
-  cex = 0.8
+  lwd = 2
 )
 
+dev.off()
 
 
 positive_logistic <- logistic_prob[actual_values == "yes"]
@@ -150,12 +162,21 @@ nn_pr <- pr.curve(
 )
 
 
-# logistic regression curve 
 
+png(
+  "results/precision_recall_curves.png",
+  width = 1200,
+  height = 900,
+  res = 150
+)
+
+# Logistic Regression curve
 plot(
   logistic_pr$curve[, 1],
   logistic_pr$curve[, 2],
   type = "l",
+  col = "blue",
+  lwd = 2,
   xlim = c(0, 1),
   ylim = c(0, 1),
   xlab = "Recall",
@@ -163,21 +184,29 @@ plot(
   main = "Precision-Recall Curve Comparison"
 )
 
-#add the left model curves
+# Add LDA, Random Forest and Neural Network curves
 lines(
   lda_pr$curve[, 1],
   lda_pr$curve[, 2],
-  lty = 2
+  lty = 2,
+  col = "red",
+  lwd = 2
 )
+
 lines(
   rf_pr$curve[, 1],
   rf_pr$curve[, 2],
-  lty = 3
+  lty = 3,
+  col = "darkgreen",
+  lwd = 2
 )
+
 lines(
   nn_pr$curve[, 1],
   nn_pr$curve[, 2],
-  lty = 4
+  lty = 4,
+  col = "purple",
+  lwd = 2
 )
 
 legend(
@@ -188,9 +217,13 @@ legend(
     "Random Forest",
     "Neural Network"
   ),
+  col = c("blue", "red", "darkgreen", "purple"),
   lty = 1:4,
+  lwd = 2,
   cex = 0.8
 )
+
+dev.off()
 
 model_auc_comparison <- data.frame(
   Model = c(
@@ -312,29 +345,52 @@ threshold_lda_predictions <- predict(
 
 threshold_lda_prob <- threshold_lda_predictions$posterior[, "yes"]
 
-
-# test different mtry values using the new training data
 set.seed(123)
 
-mtry_values <- c(2, 4, 5, 8, 16)
+threshold_rf <- randomForest(
+  y ~ .,
+  data = threshold_train,
+  ntree = 500,
+  mtry = 16,
+  classwt = c(no = 1, yes = 3),
+  importance = TRUE
+)
 
-rf_oob_errors <- numeric(length(mtry_values))
+# generates validation probabilities
+threshold_rf_prob <- predict(
+  threshold_rf,
+  newdata = threshold_validation,
+  type = "prob"
+)[, "yes"]
 
-for (i in seq_along(mtry_values)) {
-  
-  rf_tuning_model <- randomForest(
-    y ~ .,
-    data = threshold_train,
-    ntree = 300,
-    mtry = mtry_values[i],
-    classwt = c(no = 1, yes = 3)
-  )
-  
-  rf_oob_errors[i] <- rf_tuning_model$err.rate[
-    300,
-    "OOB"
-  ]
+# Check the number of validation predictions
+
+cat("\nRANDOM FOREST VALIDATION CHECK:\n")
+
+cat(
+  "Number of predictions:",
+  length(threshold_rf_prob),
+  "\n"
+)
+
+cat(
+  "Selected mtry:",
+  threshold_rf$mtry,
+  "\n"
+)
+
+cat(
+  "Number of trees:",
+  threshold_rf$ntree,
+  "\n"
+)
+
+# Stop if the model didnt produce the expected number of validation probabilities
+
+if (length(threshold_rf_prob) != nrow(threshold_validation)) {
+  stop("Random Forest validation predictions have an incorrect length.")
 }
+
 
 #display the OOB errors for each mtry value
 rf_tuning_results <- data.frame(
@@ -1004,3 +1060,37 @@ print(
 )
 
 cat("\nMODEL COMPARISON SCRIPT COMPLETED.\n")
+
+
+#target variable dirstibution graph
+
+library(ggplot2)
+
+target_plot <- ggplot(
+  bank_data,
+  aes(x = y, fill = y)
+) +
+  geom_bar() +
+  labs(
+    title = "Distribution of Term Deposit Subscriptions",
+    x = "Term Deposit Subscription",
+    y = "Number of Customers"
+  ) +
+  scale_fill_manual(
+    values = c("no" = "steelblue", "yes" = "darkorange")
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none"
+  )
+
+# Save graph
+ggsave(
+  "results/target_distribution.png",
+  plot = target_plot,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+cat("\nTARGET DISTRIBUTION GRAPH SAVED.\n")
