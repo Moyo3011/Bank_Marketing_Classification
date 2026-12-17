@@ -401,21 +401,18 @@ rf_tuning_results <- data.frame(
 cat("\nRANDOM FOREST TUNING RESULTS:\n")
 print(rf_tuning_results)
 
-#pick mtry value with the lowest OOB error
-best_mtry <- mtry_values[
-  which.min(rf_oob_errors)
-]
-
-cat("\nBEST MTRY VALUE:", best_mtry, "\n")
-
 # fit the final Random Forest model
+set.seed(123)
+# Train validation Random Forest using the same mtry
+# value as the original final Random Forest model
+
 set.seed(123)
 
 threshold_rf <- randomForest(
   y ~ .,
   data = threshold_train,
   ntree = 500,
-  mtry = best_mtry,
+  mtry = 16,
   classwt = c(no = 1, yes = 3),
   importance = TRUE
 )
@@ -426,7 +423,6 @@ threshold_rf_prob <- predict(
   newdata = threshold_validation,
   type = "prob"
 )[, "yes"]
-
 
 
 # Check all three models produced probabilities
@@ -441,7 +437,6 @@ cat(
   "LDA:",
   length(threshold_lda_prob), "\n"
 )
-
 cat(
   "Random Forest:",
   length(threshold_rf_prob), "\n"
